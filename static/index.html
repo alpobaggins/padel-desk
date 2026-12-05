@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#181C1B">
+  <title>PADEL HOUSE — Padel Desk</title>
+  <link rel="icon" href="/static/court.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/chat.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <button class="brand" type="button" data-choice="menu">
+          <img src="/static/court.svg" alt="" width="42" height="42">
+          <span>PADEL HOUSE</span>
+        </button>
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-panel" aria-label="Меню разделов">
+          <svg aria-hidden="true"><use href="/static/icons.svg#menu"></use></svg>
+        </button>
+      </div>
+      <div class="nav-panel" id="nav-panel">
+        <nav class="navigation" aria-label="Разделы Padel Desk">
+          <button type="button" data-choice="menu" data-section="home" aria-current="page"><svg aria-hidden="true"><use href="/static/icons.svg#home"></use></svg>Главная</button>
+          <button type="button" data-choice="services" data-section="services"><svg aria-hidden="true"><use href="/static/icons.svg#grid"></use></svg>Услуги</button>
+          <button type="button" data-choice="faq" data-section="faq"><svg aria-hidden="true"><use href="/static/icons.svg#question"></use></svg>Частые вопросы</button>
+          <button type="button" data-choice="lead" data-section="lead"><svg aria-hidden="true"><use href="/static/icons.svg#file"></use></svg>Оставить заявку</button>
+          <button type="button" data-choice="feedback" data-section="feedback"><svg aria-hidden="true"><use href="/static/icons.svg#bubble"></use></svg>Обратная связь</button>
+          <div class="accelerator">
+            <button type="button" class="primary" data-choice="ai" data-section="ai"><svg aria-hidden="true"><use href="/static/icons.svg#spark"></use></svg>ИИ-консультант</button>
+          </div>
+        </nav>
+        <footer>Powered by Padel Desk</footer>
+      </div>
+    </aside>
+
+    <main class="work" id="work">
+      <div class="workspace">
+        <section id="home" class="home" aria-labelledby="home-title">
+          <div class="hero">
+            <div class="hero-copy">
+              <h1 id="home-title" tabindex="-1">Padel House</h1>
+              <p>Современный падел-клуб на востоке Москвы, в нескольких минутах от метро.</p>
+              <p>У нас созданы все условия для начинающих игроков, опытных любителей и профессионалов.</p>
+            </div>
+            <img class="hero-image" src="/static/images/hero-ball.webp" alt="" width="491" height="349" fetchpriority="high">
+          </div>
+
+          <div class="home-feature-row">
+            <section class="assistant-panel" aria-labelledby="assistant-title">
+              <div class="assistant-intro">
+                <svg aria-hidden="true"><use href="/static/icons.svg#bubble"></use></svg>
+                <div>
+                  <h2 id="assistant-title">Ваш помощник в Padel House</h2>
+                  <p>Поможем подобрать тренировку, разобраться в услугах и подготовиться к игре.</p>
+                </div>
+              </div>
+              <form id="home-question-form" class="home-question-form">
+                <label for="home-question" class="visually-hidden">Вопрос о клубе</label>
+                <input type="text" id="home-question" name="question" maxlength="600" placeholder="Задайте вопрос о клубе..." required>
+                <button id="home-send" class="send primary" type="submit" aria-label="Отправить вопрос консультанту" disabled><svg aria-hidden="true"><use href="/static/icons.svg#send"></use></svg></button>
+              </form>
+              <div class="question-prompts" id="question-prompts" aria-label="Предложенные вопросы">
+                <button type="button" disabled>С чего начать новичку?</button>
+                <button type="button" disabled>Сколько стоит тренировка?</button>
+                <button type="button" disabled>Что взять с собой?</button>
+                <button type="button" disabled>Как выбрать тренера?</button>
+              </div>
+            </section>
+
+            <section class="trial" aria-labelledby="trial-title">
+              <div class="trial-copy">
+                <p class="trial-label">Для начинающих</p>
+                <h2 id="trial-title">Первое занятие</h2>
+                <strong id="trial-price"></strong>
+                <p class="trial-details">Тренер, корт, аренда ракетки и 4 фотографии.</p>
+              </div>
+              <div class="trial-image"><img src="/static/images/trial-lesson.webp" alt="Падел-ракетка и мяч" width="720" height="960"></div>
+              <button id="trial-apply" class="button primary" type="button" disabled>Оставить заявку <svg aria-hidden="true"><use href="/static/icons.svg#arrow"></use></svg></button>
+            </section>
+          </div>
+
+          <section class="benefits-section" aria-labelledby="benefits-title">
+            <header class="benefits-header">
+              <h2 id="benefits-title">Преимущества клуба</h2>
+              <div class="benefits-controls" id="benefits-controls" hidden>
+                <button type="button" id="benefits-prev" aria-controls="benefits-track" aria-label="Предыдущие карточки" disabled><svg aria-hidden="true"><use href="/static/icons.svg#arrow"></use></svg></button>
+                <button type="button" id="benefits-next" aria-controls="benefits-track" aria-label="Следующие карточки" disabled><svg aria-hidden="true"><use href="/static/icons.svg#arrow"></use></svg></button>
+              </div>
+            </header>
+            <ul class="benefits" id="benefits-track" aria-labelledby="benefits-title" tabindex="0">
+              <li><div class="benefit-image"><img src="/static/images/courts.webp" alt="" width="169" height="114"></div><span>Панорамные корты с профессиональным покрытием Mondo</span></li>
+              <li><div class="benefit-image"><img src="/static/images/cafe.webp" alt="" width="172" height="114"></div><span>Кафе с правильным питанием</span></li>
+              <li><div class="benefit-image"><img src="/static/images/stretching.webp" alt="" width="169" height="114"></div><span>Студия растяжки</span></li>
+              <li><div class="benefit-image"><img src="/static/images/warmup.webp" alt="" width="167" height="114"></div><span>Разминочная зона</span></li>
+              <li><div class="benefit-image"><img src="/static/images/coaches.webp" alt="" width="171" height="114"></div><span>Профессиональные российские и европейские тренеры</span></li>
+              <li><div class="benefit-image"><img src="/static/images/coworking-sauna.webp" alt="" width="200" height="105"></div><span>Коворкинг и сауна</span></li>
+            </ul>
+          </section>
+        </section>
+
+        <section id="information" aria-labelledby="info-title" hidden>
+          <header class="section-header"><h1 id="info-title" tabindex="-1"></h1></header>
+          <div id="info-body"></div>
+        </section>
+
+        <section id="conversation" class="conversation" aria-labelledby="conversation-title" hidden>
+          <header class="section-header">
+            <h1 id="conversation-title" tabindex="-1"></h1>
+            <p id="lead-subject" hidden></p>
+          </header>
+          <div id="history" class="history" role="region" aria-label="История диалога" tabindex="0">
+            <div id="messages" class="messages"></div>
+            <p id="replacement" class="message notice" hidden></p>
+            <div id="choices" class="choices" hidden></div>
+          </div>
+          <p id="dialog-help" class="dialog-help" hidden></p>
+          <form id="composer" class="composer">
+            <label for="message" class="visually-hidden">Сообщение</label>
+            <textarea id="message" name="message" rows="1" maxlength="600" placeholder="Напишите сообщение..." required></textarea>
+            <button id="send" class="send primary" type="submit" aria-label="Отправить сообщение" disabled><svg aria-hidden="true"><use href="/static/icons.svg#up"></use></svg></button>
+          </form>
+        </section>
+        <div id="status-box" class="status-box" hidden>
+          <p id="status" role="status" aria-live="polite"></p>
+          <button id="reconnect" type="button" class="button" hidden>Обновить приложение</button>
+        </div>
+        <p id="announcement" class="visually-hidden" aria-live="polite"></p>
+        <noscript><p>Для работы приложения включите JavaScript в браузере.</p></noscript>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

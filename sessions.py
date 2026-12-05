@@ -34,6 +34,8 @@ class Session:
     revision: int = 0
     faq_index: int | None = None
     pending_entry: str | None = None
+    lead_picker: bool = False
+    assistant_welcome: bool = True
     history: deque = field(default_factory=lambda: deque(maxlen=40))
     chat: Chat = field(init=False)
     feedback: Chat = field(init=False)

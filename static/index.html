@@ -7,6 +7,7 @@
   <title>PADEL HOUSE — Padel Desk</title>
   <link rel="icon" href="/static/court.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/interiors.css">
   <script src="/static/chat.js" defer></script>
 </head>
 <body>
@@ -26,7 +27,7 @@
           <button type="button" data-choice="menu" data-section="home" aria-current="page"><svg aria-hidden="true"><use href="/static/icons.svg#home"></use></svg>Главная</button>
           <button type="button" data-choice="services" data-section="services"><svg aria-hidden="true"><use href="/static/icons.svg#grid"></use></svg>Услуги</button>
           <button type="button" data-choice="faq" data-section="faq"><svg aria-hidden="true"><use href="/static/icons.svg#question"></use></svg>Частые вопросы</button>
-          <button type="button" data-choice="lead" data-section="lead"><svg aria-hidden="true"><use href="/static/icons.svg#file"></use></svg>Оставить заявку</button>
+          <button type="button" data-choice="lead" data-section="lead"><svg aria-hidden="true"><use href="/static/icons.svg#file"></use></svg>Запись</button>
           <button type="button" data-choice="feedback" data-section="feedback"><svg aria-hidden="true"><use href="/static/icons.svg#bubble"></use></svg>Обратная связь</button>
           <div class="accelerator">
             <button type="button" class="primary" data-choice="ai" data-section="ai"><svg aria-hidden="true"><use href="/static/icons.svg#spark"></use></svg>ИИ-консультант</button>
@@ -78,7 +79,7 @@
                 <p class="trial-details">Тренер, корт, аренда ракетки и 4 фотографии.</p>
               </div>
               <div class="trial-image"><img src="/static/images/trial-lesson.webp" alt="Падел-ракетка и мяч" width="720" height="960"></div>
-              <button id="trial-apply" class="button primary" type="button" disabled>Оставить заявку <svg aria-hidden="true"><use href="/static/icons.svg#arrow"></use></svg></button>
+              <button id="trial-apply" class="button primary" type="button" disabled>Записаться <svg aria-hidden="true"><use href="/static/icons.svg#arrow"></use></svg></button>
             </section>
           </div>
 
@@ -108,10 +109,19 @@
 
         <section id="conversation" class="conversation" aria-labelledby="conversation-title" hidden>
           <header class="section-header">
+            <div id="conversation-return" hidden></div>
             <h1 id="conversation-title" tabindex="-1"></h1>
             <p id="lead-subject" hidden></p>
+            <div id="lead-rate" class="lead-rate" hidden></div>
+            <ol id="lead-progress" class="lead-progress" aria-label="Этапы оформления заявки" hidden>
+              <li data-progress="details"><span>1</span>Детали услуги</li>
+              <li data-progress="contact"><span>2</span>Контактные данные</li>
+              <li data-progress="review"><span>3</span>Подтверждение</li>
+            </ol>
           </header>
+          <div id="service-picker" hidden></div>
           <div id="history" class="history" role="region" aria-label="История диалога" tabindex="0">
+            <div id="assistant-welcome" hidden></div>
             <div id="messages" class="messages"></div>
             <p id="replacement" class="message notice" hidden></p>
             <div id="choices" class="choices" hidden></div>
@@ -122,6 +132,27 @@
             <textarea id="message" name="message" rows="1" maxlength="600" placeholder="Напишите сообщение..." required></textarea>
             <button id="send" class="send primary" type="submit" aria-label="Отправить сообщение" disabled><svg aria-hidden="true"><use href="/static/icons.svg#up"></use></svg></button>
           </form>
+          <p id="ai-footnote" class="dialog-help ai-footnote" hidden>Консультант будет отвечать на основе информации о клубе.</p>
+        </section>
+
+        <section id="feedback-view" aria-labelledby="feedback-title" hidden>
+          <header class="section-header"><h1 id="feedback-title" tabindex="-1">Обратная связь</h1></header>
+          <div class="feedback-panel">
+            <form id="feedback-form" class="feedback-card">
+              <span class="icon-tile"><svg aria-hidden="true"><use href="/static/icons.svg#bubble"></use></svg></span>
+              <h2>Нам важно ваше мнение</h2>
+              <p>Расскажите о вашем посещении, поделитесь предложением или сообщите, что мы можем улучшить.</p>
+              <label for="feedback-input" class="visually-hidden">Ваше сообщение</label>
+              <textarea id="feedback-input" maxlength="600" placeholder="Ваше сообщение..." rows="5" required></textarea>
+              <button id="feedback-send" class="button primary" type="submit" disabled>Отправить <svg aria-hidden="true"><use href="/static/icons.svg#send"></use></svg></button>
+            </form>
+            <div id="feedback-success" class="feedback-card outcome" tabindex="-1" hidden>
+              <span class="icon-tile"><svg aria-hidden="true"><use href="/static/icons.svg#check"></use></svg></span>
+              <h2>Спасибо за обратную связь</h2>
+              <p>Ваше сообщение сохранено.</p>
+              <button id="feedback-again" class="button" type="button">Отправить ещё сообщение <svg aria-hidden="true"><use href="/static/icons.svg#forward"></use></svg></button>
+            </div>
+          </div>
         </section>
         <div id="status-box" class="status-box" hidden>
           <p id="status" role="status" aria-live="polite"></p>

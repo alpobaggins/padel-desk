@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from bot_flow import BotFlow, FlowConflict
+from bot_flow import AI_INTENTS, BotFlow, FlowConflict
 from club_knowledge import ClubKnowledge
 from sessions import SessionCapacityError, Sessions
 from storage import Storage
@@ -115,9 +115,13 @@ def create_app(db_path: Path | None = None, *, sessions: Sessions | None = None)
             notice = None
             try:
                 if event.kind == "consult":
-                    if session.section != "home" or event.revision != session.revision:
+                    from_welcome = (
+                        session.section == "ai" and session.assistant_welcome and event.value in AI_INTENTS
+                    )
+                    if (session.section != "home" and not from_welcome) or event.revision != session.revision:
                         raise FlowConflict
                     session.assistant.say(event.value, role="user")
+                    session.assistant_welcome = False
                     session.section = "ai"
                     session.revision += 1
                 else:

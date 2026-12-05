@@ -8,9 +8,14 @@ const information = document.querySelector("#information");
 const infoTitle = document.querySelector("#info-title");
 const infoBody = document.querySelector("#info-body");
 const conversation = document.querySelector("#conversation");
+const conversationReturn = document.querySelector("#conversation-return");
 const conversationTitle = document.querySelector("#conversation-title");
 const leadSubject = document.querySelector("#lead-subject");
+const leadRate = document.querySelector("#lead-rate");
+const leadProgress = document.querySelector("#lead-progress");
+const servicePicker = document.querySelector("#service-picker");
 const history = document.querySelector("#history");
+const assistantWelcome = document.querySelector("#assistant-welcome");
 const messages = document.querySelector("#messages");
 const choices = document.querySelector("#choices");
 const replacement = document.querySelector("#replacement");
@@ -18,6 +23,13 @@ const dialogHelp = document.querySelector("#dialog-help");
 const composer = document.querySelector("#composer");
 const input = document.querySelector("#message");
 const send = document.querySelector("#send");
+const aiFootnote = document.querySelector("#ai-footnote");
+const feedbackView = document.querySelector("#feedback-view");
+const feedbackTitle = document.querySelector("#feedback-title");
+const feedbackForm = document.querySelector("#feedback-form");
+const feedbackInput = document.querySelector("#feedback-input");
+const feedbackSend = document.querySelector("#feedback-send");
+const feedbackSuccess = document.querySelector("#feedback-success");
 const statusBox = document.querySelector("#status-box");
 const status = document.querySelector("#status");
 const reconnect = document.querySelector("#reconnect");
@@ -32,7 +44,7 @@ const benefitsControls = document.querySelector("#benefits-controls");
 const benefitsPrev = document.querySelector("#benefits-prev");
 const benefitsNext = document.querySelector("#benefits-next");
 const sectionTitles = {
-  home: "Главная", services: "Услуги", faq: "Частые вопросы", lead: "Оставить заявку",
+  home: "Главная", services: "Услуги", faq: "Частые вопросы", lead: "Запись",
   feedback: "Обратная связь", ai: "ИИ-консультант",
 };
 const navigation = new Set(["menu", "services", "faq", "lead", "feedback", "ai"]);
@@ -53,72 +65,272 @@ function control(value, label, style = "button") {
   return button;
 }
 
-function renderMessage(message, isNew) {
-  const panel = Boolean(message.fields);
-  const node = element("article", undefined, "message");
-  if (message.role === "user") {
-    node.classList.add("user");
-    node.setAttribute("aria-label", "Вы");
-  } else {
-    node.setAttribute("aria-label", "Padel House");
-  }
-  if (message.variant === "notice" || message.variant === "success") node.classList.add(message.variant);
-  if (isNew) node.classList.add("message-new");
-  if (panel) node.classList.add("panel");
-  node.append(element(panel ? "h2" : "p", message.text));
+const iconNamespace = "http://www.w3.org/2000/svg";
+const serviceIcons = ["padel-court", "racket", "players", "flag", "trophy"];
+const faqLabels = ["Услуги", "Стоимость и оплата", "Тренировки", "Правила и инфраструктура"];
+const progressSteps = ["details", "contact", "review"];
 
-  if (message.fields) {
-    const fields = element("dl", undefined, "fields");
-    for (const field of message.fields) {
-      fields.append(element("dt", field.label), element("dd", field.value));
-    }
-    node.append(fields);
-    if (message.missing.length) {
-      node.append(element("p", "Не указано: " + message.missing.join(", ") + ".", "missing"));
-    }
+function icon(name, className) {
+  const svg = document.createElementNS(iconNamespace, "svg");
+  const use = document.createElementNS(iconNamespace, "use");
+  svg.setAttribute("aria-hidden", "true");
+  if (className) svg.setAttribute("class", className);
+  use.setAttribute("href", "/static/icons.svg#" + name);
+  svg.append(use);
+  return svg;
+}
+
+function iconTile(name, className = "icon-tile") {
+  const tile = element("span", undefined, className);
+  if (name === "club") {
+    const crest = element("img");
+    crest.src = "/static/court.svg";
+    crest.alt = "";
+    crest.width = 32;
+    crest.height = 32;
+    tile.append(crest);
+  } else {
+    tile.append(icon(name));
   }
-  return node;
+  return tile;
+}
+
+function directionalAction(value, label, style = "button") {
+  const button = control(value, label, style);
+  button.append(icon("forward", "action-arrow"));
+  return button;
+}
+
+function returnAction(action) {
+  const button = control(action.value, undefined, "dialog-return");
+  button.append(icon("back"), element("span", action.label));
+  return button;
+}
+
+function pricing(service) {
+  if (!service.rates) return element("p", service.price, "price");
+  const list = element("dl", undefined, "price-lines");
+  for (const rate of service.rates) {
+    list.append(element("dt", rate.label), element("dd", rate.price));
+  }
+  return list;
+}
+
+function renderDraft(message) {
+  const card = element("article", undefined, "lead-draft");
+  const header = element("header", undefined, "card-heading");
+  const title = element("div");
+  title.append(element("h2", message.text), element("p", "Проверьте данные перед отправкой."));
+  header.append(iconTile("file"), title);
+  const fields = element("dl", undefined, "fields");
+  for (const field of message.fields) {
+    fields.append(element("dt", field.label), element("dd", field.value));
+  }
+  card.append(header, fields);
+  if (message.missing.length) {
+    card.append(element("p", "Не указано: " + message.missing.join(", ") + ".", "missing"));
+  }
+  if (message.service) {
+    const rate = element("div", undefined, "draft-rate");
+    rate.append(element("p", "Ориентир стоимости", "rate-label"), pricing(message.service));
+    if (message.service.rates) {
+      rate.append(element("p", "Аренда корта оплачивается дополнительно.", "rate-note"));
+    }
+    card.append(rate);
+  }
+  card.append(element("p", "Администратор свяжется с вами, чтобы уточнить детали и подтвердить возможность бронирования.", "draft-note"));
+  return card;
+}
+
+function renderMessage(message, isNew, grouped) {
+  if (message.fields) return renderDraft(message);
+  const user = message.role === "user";
+  const assistant = state.section === "ai";
+  const sender = assistant ? "ИИ-консультант" : "Padel House";
+  const row = element("article", undefined, user ? "message-row user-row" : "message-row");
+  row.setAttribute("aria-label", user ? "Вы" : sender);
+  if (isNew) row.classList.add("message-new");
+  const bubble = element("div", undefined, user ? "message user" : "message");
+  if (message.variant === "notice") bubble.classList.add("notice");
+  bubble.append(element("p", message.text));
+  if (user) {
+    row.append(bubble);
+  } else {
+    const content = element("div", undefined, "incoming");
+    if (!grouped) {
+      row.append(iconTile(assistant ? "spark" : "club", "message-avatar"));
+      content.append(element("p", sender, "sender"));
+    } else {
+      row.classList.add("grouped");
+    }
+    content.append(bubble);
+    row.append(content);
+  }
+  return row;
 }
 
 function renderCatalog() {
   const catalog = element("div", undefined, "catalog");
   state.catalog.forEach((service, index) => {
     const card = element("article", undefined, "service");
-    const apply = control("start:" + index, "Оставить заявку");
-    apply.setAttribute("aria-label", "Оставить заявку: " + service.title);
-    card.append(element("h2", service.title), element("p", service.price, "price"),
-      element("p", service.body, "details"), apply);
+    const header = element("div", undefined, "card-heading");
+    header.append(iconTile(serviceIcons[index]), element("h2", service.title));
+    const apply = directionalAction("start:" + index, "Записаться");
+    apply.setAttribute("aria-label", "Записаться: " + service.title);
+    const details = service.rates ? service.body.replace(", аренда", " · аренда") : service.body;
+    card.append(header, catalogPrice(service), element("p", details, "details"), apply);
     catalog.append(card);
   });
-  const help = element("p", "Не знаете, что выбрать? ", "catalog-help");
-  help.append(control("ai", "Спросить консультанта", "text-action"));
-  infoBody.replaceChildren(catalog, help);
+  catalog.append(consultationInvitation("Не знаете, что выбрать?",
+    "Поможем подобрать занятие с учётом вашего опыта и целей.", "catalog-invitation"));
+  infoBody.replaceChildren(catalog);
+}
+
+function catalogPrice(service) {
+  const unit = service.price.match(/ (с человека|за участника)$/);
+  if (!unit) return pricing(service);
+  const price = element("p", service.price.slice(0, unit.index) + " ", "price");
+  price.append(element("span", unit[1], "price-unit"));
+  return price;
+}
+
+function consultationInvitation(title, description, className) {
+  const card = element("aside", undefined, "consultation-invitation " + className);
+  const copy = element("div");
+  copy.append(element("h2", title), element("p", description));
+  card.append(iconTile("spark"), copy, directionalAction("ai", "Спросить консультанта", "button"));
+  return card;
 }
 
 function renderFaq() {
   const categories = element("div", undefined, "categories");
+  categories.setAttribute("role", "tablist");
   categories.setAttribute("aria-label", "Категории");
   state.categories.forEach((category, index) => {
-    const select = control("faq:" + index, category, "category");
-    select.setAttribute("aria-pressed", String(index === state.category));
+    const select = control("faq:" + index, faqLabels[index] || category, "category");
+    const selected = index === state.category;
+    select.id = "faq-tab-" + index;
+    select.setAttribute("role", "tab");
+    select.setAttribute("aria-label", category);
+    select.setAttribute("aria-selected", String(selected));
+    select.setAttribute("aria-controls", "faq-answers");
+    select.tabIndex = selected ? 0 : -1;
     categories.append(select);
   });
   infoBody.replaceChildren(categories);
   if (!state.answers) return;
 
   const answers = element("div", undefined, "faq-body");
-  answers.append(element("h2", state.categories[state.category]));
-  for (const answer of state.answers) {
-    const card = element("article", undefined, "answer");
-    card.append(element("h3", answer.title), element("p", answer.body));
-    if (answer.action) card.append(control(answer.action.value, answer.action.label, "button primary"));
+  answers.id = "faq-answers";
+  answers.setAttribute("role", "tabpanel");
+  answers.setAttribute("aria-labelledby", "faq-tab-" + state.category);
+  for (const [index, answer] of state.answers.entries()) {
+    const card = element("details", undefined, "faq-accordion");
+    const summary = element("summary");
+    const body = element("div", undefined, "faq-content");
+    body.id = "faq-answer-" + index;
+    summary.setAttribute("aria-controls", body.id);
+    summary.setAttribute("aria-expanded", "false");
+    summary.append(element("span", answer.title), icon("arrow", "accordion-arrow"));
+    body.append(element("p", answer.body));
+    if (answer.action) body.append(directionalAction(answer.action.value, answer.action.label, "button"));
+    card.append(summary, body);
+    summary.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        if (!event.repeat) card.open = !card.open;
+      }
+    });
+    card.addEventListener("toggle", () => summary.setAttribute("aria-expanded", String(card.open)));
     answers.append(card);
   }
-  const related = element("div", undefined, "related");
-  if (state.category === 0 || state.category === 1) related.append(control("services", "Смотреть услуги"));
-  if (state.category === 2) related.append(control("ai", "Спросить консультанта"));
-  if (state.category === 3) related.append(control("lead", "Оставить заявку"));
-  infoBody.append(answers, related);
+  infoBody.append(answers, consultationInvitation("Не нашли ответ?", "Наш консультант поможет разобраться.", "faq-invitation"));
+}
+
+function renderServicePicker() {
+  servicePicker.replaceChildren();
+  if (state.replacement) return;
+  const resume = state.actions.find(action => action.value === "lead:resume");
+  if (resume) {
+    const card = element("div", undefined, "dialog-resume");
+    const details = element("div");
+    details.append(element("strong", state.lead_resume.service), element("p", state.lead_resume.step));
+    card.append(details, directionalAction(resume.value, resume.label));
+    servicePicker.append(card);
+  }
+  const services = element("div", undefined, "picker-options");
+  const other = element("div", undefined, "picker-options");
+  for (const action of state.actions) {
+    const isService = action.value.startsWith("service:");
+    if (!isService && !["corporate", "other"].includes(action.value)) continue;
+    const symbol = isService ? serviceIcons[Number(action.value.split(":")[1])]
+      : action.value === "corporate" ? "briefcase" : "question";
+    const option = control(action.value, undefined, "picker-option");
+    option.append(iconTile(symbol), element("span", action.label), icon("forward", "action-arrow"));
+    (isService ? services : other).append(option);
+  }
+  servicePicker.append(element("h2", "Услуги"), services, element("h2", "Другие обращения"), other);
+}
+
+function updateLeadHeader() {
+  leadSubject.textContent = state.lead_subject || "";
+  leadSubject.hidden = !state.lead_subject;
+  leadRate.replaceChildren();
+  leadRate.hidden = !state.lead_service;
+  if (state.lead_service) {
+    if (state.lead_service.rates) {
+      for (const rate of state.lead_service.rates) {
+        leadRate.append(element("span", rate.label + " — " + rate.price, "rate-piece"));
+      }
+      leadRate.append(element("span", "аренда корта отдельно", "rate-note"));
+    } else {
+      leadRate.textContent = state.lead_service.price;
+    }
+  }
+  leadProgress.hidden = !state.lead_progress;
+  const current = progressSteps.indexOf(state.lead_progress);
+  for (const [index, step] of [...leadProgress.children].entries()) {
+    step.classList.toggle("step-complete", index < current);
+    if (index === current) step.setAttribute("aria-current", "step");
+    else step.removeAttribute("aria-current");
+  }
+}
+
+function renderAssistantWelcome() {
+  const welcome = element("div", undefined, "assistant-welcome-card");
+  welcome.append(iconTile("spark"), element("h2", "Ваш помощник в Padel House"),
+    element("p", "Помогу выбрать тренировку, отвечу на вопросы о клубе и подскажу, как записаться."));
+  const options = element("div", undefined, "assistant-options");
+  for (const [index, label] of state.assistant_intents.entries()) {
+    const button = element("button", undefined, "assistant-option");
+    button.type = "button";
+    button.dataset.intent = label;
+    button.append(iconTile(["flag", "racket", "coins", "file"][index]),
+      element("span", label.replace(/\.$/, "")), icon("forward", "action-arrow"));
+    options.append(button);
+  }
+  const topicLabel = element("p", "Или выберите тему", "assistant-topic-label");
+  const note = element("p",
+    "Консультант будет отвечать на основе информации о клубе. Пока консультация и свободный ввод недоступны.",
+    "assistant-availability");
+  note.id = "assistant-availability";
+  assistantWelcome.replaceChildren(welcome, composer, topicLabel, options, note);
+  const resume = state.actions.find(action => action.value === "ai:resume");
+  if (resume) assistantWelcome.append(directionalAction(resume.value, resume.label, "button assistant-resume"));
+}
+
+function renderOutcome(message) {
+  const panel = element("article", undefined, "outcome lead-outcome");
+  panel.tabIndex = -1;
+  panel.append(iconTile("check"), element("h2", message.text), element("p", message.description));
+  const actions = element("div", undefined, "outcome-actions");
+  for (const [value, label, symbol] of [["menu", "На главную", "home"], ["new", "Новая запись", "plus"]]) {
+    const button = control(value);
+    button.append(icon(symbol), element("span", label));
+    actions.append(button);
+  }
+  panel.append(actions);
+  return panel;
 }
 
 function renderConversation(previous) {
@@ -128,38 +340,85 @@ function renderConversation(previous) {
   const oldLast = sameSection ? JSON.stringify(previous.messages.at(-1)) : null;
   const newest = state.messages.at(-1);
   const hasNew = oldLast !== JSON.stringify(newest);
+  const assistant = state.section === "ai";
+  const picking = state.stage === "choose";
+  const reviewing = state.stage === "draft";
+  const done = state.stage === "done";
+  const outcome = done && newest?.variant === "success";
   conversationTitle.textContent = sectionTitles[state.section];
-  leadSubject.textContent = state.lead_subject || "";
-  leadSubject.hidden = !state.lead_subject;
-  messages.replaceChildren(...state.messages.map((message, index) => (
-    renderMessage(message, sameSection && hasNew && index === state.messages.length - 1)
-  )));
+  const back = state.actions.find(action => action.value === (assistant ? "ai:topics" : "lead:pick"));
+  conversationReturn.replaceChildren(...(back ? [returnAction(back)] : []));
+  conversationReturn.hidden = !back;
+  updateLeadHeader();
+
+  servicePicker.hidden = !picking;
+  history.hidden = picking;
+  composer.hidden = !assistant && (picking || reviewing || done || state.stage === "edit_select");
+  assistantWelcome.hidden = !assistant || state.assistant_active;
+  aiFootnote.hidden = !assistant || !state.assistant_active;
+  history.append(replacement, choices);
+  if (picking) {
+    renderServicePicker();
+    if (state.replacement) servicePicker.append(replacement, choices);
+  }
+  if (!assistantWelcome.hidden) renderAssistantWelcome();
+  else {
+    if (composer.parentElement !== conversation) aiFootnote.before(composer);
+    assistantWelcome.replaceChildren();
+  }
+
+  const visible = assistant && !state.assistant_active || picking
+    ? []
+    : state.messages.filter((message, index) => !message.fields || (reviewing && index === state.messages.length - 1));
+  if (outcome) {
+    messages.replaceChildren(renderOutcome(newest));
+  } else {
+    messages.replaceChildren(...visible.map((message, index) => {
+      const prior = visible[index - 1];
+      const grouped = message.role === "bot" && prior?.role === "bot" && !prior.fields;
+      return renderMessage(message, sameSection && hasNew && index === visible.length - 1, grouped);
+    }));
+  }
   replacement.textContent = state.replacement || "";
   replacement.hidden = !state.replacement;
   choices.replaceChildren();
-  if (state.section === "ai") {
-    choices.append(control("services", "Смотреть услуги"), control("lead", "Оставить заявку"));
-  } else {
+  if (assistant && state.assistant_active) {
+    choices.append(directionalAction("services", "Смотреть услуги"), directionalAction("lead", "Перейти к записи"));
+  } else if (!assistant && (!picking || state.replacement) && !outcome) {
     for (const action of state.actions) {
-      if (navigation.has(action.value)) continue;
-      choices.append(control(action.value, action.label, action.value === "confirm" ? "button primary" : "button"));
+      if (navigation.has(action.value) || action === back) continue;
+      const style = action.value === "confirm" ? "button primary" : "button";
+      choices.append(control(action.value, action.label, style));
     }
   }
   choices.hidden = !choices.childElementCount;
+  if (reviewing && !state.replacement) messages.querySelector(".lead-draft")?.append(choices);
 
-  let help = "";
-  if (state.section === "ai") help = "Отправка станет доступна после подключения консультанта.";
-  if (state.replacement) help = "Выберите, с какой заявкой продолжить.";
-  if (state.stage === "done") help = "Чтобы снова написать, начните новую заявку.";
+  let help = state.lead_help || "";
+  if (state.replacement && !composer.hidden) help = "Выберите, с какой заявкой продолжить.";
   dialogHelp.textContent = help;
   dialogHelp.hidden = !help;
-  if (help) input.setAttribute("aria-describedby", "dialog-help");
+  if (!assistantWelcome.hidden) input.setAttribute("aria-describedby", "assistant-availability");
+  else if (help) input.setAttribute("aria-describedby", "dialog-help");
   else input.removeAttribute("aria-describedby");
   input.disabled = !state.expects_text;
+  input.placeholder = assistant ? "Задайте вопрос о клубе..." : state.lead_placeholder || "Напишите сообщение...";
 
-  history.scrollTop = !sameSection || nearEnd || previous?.replacement !== state.replacement
-    ? history.scrollHeight : oldScroll;
+  const openingDialog = assistant ? state.assistant_active && !previous?.assistant_active
+    : !picking && previous?.stage === "choose";
+  if (outcome || picking || (assistant && !state.assistant_active)) history.scrollTop = 0;
+  else if (openingDialog || !sameSection || nearEnd || previous?.replacement !== state.replacement) {
+    history.scrollTop = history.scrollHeight;
+  } else {
+    history.scrollTop = oldScroll;
+  }
   if (sameSection && hasNew && newest?.role === "bot") announcement.textContent = newest.text;
+}
+
+function renderFeedback() {
+  const saved = state.messages.at(-1)?.variant === "success";
+  feedbackForm.hidden = saved;
+  feedbackSuccess.hidden = !saved;
 }
 
 function render(next) {
@@ -169,8 +428,10 @@ function render(next) {
   if (changedSection) input.value = "";
   home.hidden = state.section !== "home";
   information.hidden = !["services", "faq"].includes(state.section);
-  conversation.hidden = !["lead", "feedback", "ai"].includes(state.section);
-  work.classList.toggle("in-dialog", !conversation.hidden);
+  conversation.hidden = !["lead", "ai"].includes(state.section);
+  feedbackView.hidden = state.section !== "feedback";
+  work.dataset.view = state.section;
+  work.classList.toggle("in-dialog", !conversation.hidden && state.stage !== "choose");
   for (const button of sidebar.querySelectorAll("[data-section]")) {
     if (button.dataset.section === state.section) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
@@ -185,6 +446,8 @@ function render(next) {
     infoTitle.textContent = sectionTitles[state.section];
     if (state.section === "services") renderCatalog();
     else renderFaq();
+  } else if (!feedbackView.hidden) {
+    renderFeedback();
   } else {
     renderConversation(previous);
   }
@@ -194,13 +457,14 @@ function render(next) {
 function setBusy(next) {
   busy = next;
   updateSend();
-  for (const button of document.querySelectorAll("[data-choice]")) {
+  for (const button of document.querySelectorAll("[data-choice], [data-intent]")) {
     button.setAttribute("aria-disabled", String(busy || !state));
   }
 }
 
 function updateSend() {
   send.disabled = busy || !state?.expects_text || input.value.trim().length === 0;
+  feedbackSend.disabled = busy || state?.section !== "feedback" || feedbackInput.value.trim().length === 0;
   const canAsk = !busy && state?.section === "home";
   homeSend.disabled = !canAsk || homeQuestion.value.trim().length === 0;
   for (const prompt of questionPrompts.querySelectorAll("button")) prompt.disabled = !canAsk;
@@ -255,14 +519,20 @@ async function load() {
 
 function restoreFocus(previousFocus, sectionChanged, keyboard) {
   if (sectionChanged) {
-    const heading = home.hidden ? information.hidden ? conversationTitle : infoTitle : document.querySelector("#home-title");
+    const heading = !home.hidden ? document.querySelector("#home-title")
+      : !information.hidden ? infoTitle : !feedbackView.hidden ? feedbackTitle : conversationTitle;
     heading.focus({preventScroll: true});
+  } else if (state.section === "feedback" && !feedbackSuccess.hidden) {
+    feedbackSuccess.focus({preventScroll: true});
   } else if (keyboard && (!previousFocus?.isConnected || !previousFocus.getClientRects().length)) {
     if (!conversation.hidden) {
-      const target = state.expects_text ? input : choices.querySelector("button") || conversationTitle;
+      const target = messages.querySelector(".lead-outcome")
+        || (!composer.hidden && state.expects_text ? input : choices.querySelector("button"))
+        || (!servicePicker.hidden && servicePicker.querySelector("button"))
+        || (!assistantWelcome.hidden && assistantWelcome.querySelector("button")) || conversationTitle;
       target.focus({preventScroll: true});
     } else {
-      (infoBody.querySelector('[aria-pressed="true"]') || infoTitle).focus({preventScroll: true});
+      (infoBody.querySelector('[role="tab"][aria-selected="true"]') || infoTitle).focus({preventScroll: true});
     }
   }
 }
@@ -283,8 +553,14 @@ async function submit(kind, value, draftId, keyboard = false) {
       body: JSON.stringify({kind, value, revision: state.revision, draft_id: draftId}),
     });
     if (result.ok) {
-      if (kind === "text" && input.value.trim() === value) input.value = "";
+      if (kind === "text") {
+        const field = previousSection === "feedback" ? feedbackInput : input;
+        if (field.value.trim() === value) field.value = "";
+      }
       if (kind === "consult" && homeQuestion.value.trim() === value) homeQuestion.value = "";
+      if (kind === "action" && (["skip", "replace", "new", "cancel"].includes(value) || value.startsWith("coach:"))) {
+        input.value = "";
+      }
       render(result.data);
       showStatus(result.data.notice);
       restoreFocus(previousFocus, previousSection !== state.section, keyboard);
@@ -318,13 +594,41 @@ document.addEventListener("keydown", event => {
   }
 });
 document.querySelector(".shell").addEventListener("click", event => {
+  const intent = event.target.closest("[data-intent]");
+  if (intent && state?.section === "ai" && !busy) {
+    submit("consult", intent.dataset.intent, undefined, event.detail === 0);
+    return;
+  }
   const control = event.target.closest("[data-choice]");
   const action = state?.actions.find(item => item.value === control?.dataset.choice);
   if (action && !busy) {
     const menuWasOpen = sidebar.classList.contains("open");
     if (control.closest(".sidebar")) toggleNavigation(false);
-    submit("action", action.value, action.draft_id, event.detail === 0 || menuWasOpen);
+    submit("action", action.value, action.draft_id, event.detail === 0 || menuWasOpen || action.value.startsWith("faq:"));
   }
+});
+infoBody.addEventListener("keydown", event => {
+  const tab = event.target.closest('[role="tab"]');
+  if (!tab || state?.section !== "faq" || busy) return;
+  const last = state.categories.length - 1;
+  let index = state.category;
+  if (event.key === "ArrowRight") index = (index + 1) % (last + 1);
+  else if (event.key === "ArrowLeft") index = (index + last) % (last + 1);
+  else if (event.key === "Home") index = 0;
+  else if (event.key === "End") index = last;
+  else return;
+  event.preventDefault();
+  if (index !== state.category) submit("action", "faq:" + index, undefined, true);
+});
+feedbackForm.addEventListener("submit", event => {
+  event.preventDefault();
+  if (state?.section === "feedback") submit("text", feedbackInput.value.trim());
+});
+feedbackInput.addEventListener("input", updateSend);
+document.querySelector("#feedback-again").addEventListener("click", () => {
+  feedbackSuccess.hidden = true;
+  feedbackForm.hidden = false;
+  feedbackInput.focus();
 });
 composer.addEventListener("submit", event => {
   event.preventDefault();

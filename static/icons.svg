@@ -22,7 +22,24 @@
   <symbol id="back" viewBox="0 0 24 24"><path d="m12 6-6 6 6 6M6 12h13"/></symbol>
   <symbol id="up" viewBox="0 0 24 24"><path d="m6 11 6-6 6 6m-6-6v14"/></symbol>
   <symbol id="home" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5.5 9.5V21h4v-7h5v7h4V9.5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
   <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="send" viewBox="0 0 24 24"><path d="M3 4 21 12 3 20l4-8-4-8zm4 8h14"/></symbol>
+  <symbol id="padel-court" viewBox="0 0 24 24">
+    <rect x="2.5" y="5" width="19" height="14" rx="2"/>
+    <path d="M12 5v14m-5-14v14m10-14v14M7 12h5m5 0h4.5"/>
+  </symbol>
+  <symbol id="racket" viewBox="0 0 24 24">
+    <path d="M10 15C5 13 6 8 9.5 4.5S17 1 20 4s3 7-0.5 10.5C16 18 11 19 10 15Zm0 0-5.8 5.8a1.4 1.4 0 0 1-2-2L8 13"/>
+    <path d="M11 8h.1m3-2h.1m3 .8h.1m-7 4h.1m3-2h.1m3 .8h.1m-5 2.4h.1m3 .8h.1"/>
+  </symbol>
+  <symbol id="players" viewBox="0 0 24 24">
+    <circle cx="12" cy="7" r="3"/><path d="M6.5 20v-1.6a5.5 5.5 0 0 1 11 0V20M4.6 6.3a2.5 2.5 0 0 0 0 5M19.4 6.3a2.5 2.5 0 0 1 0 5M2 18a4.5 4.5 0 0 1 2.5-4m17.5 4a4.5 4.5 0 0 0-2.5-4"/>
+  </symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M5 22V3m0 1c5-4 9 4 15 0v11c-6 4-10-4-15 0"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path d="M7 3h10v7a5 5 0 0 1-10 0V3Zm0 2H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 4v5m-4 1h8"/></symbol>
+  <symbol id="briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m-13 6h18m-10 0v2h2v-2"/></symbol>
+  <symbol id="coins" viewBox="0 0 24 24"><ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v4c0 1.7 2.7 3 6 3M3 11v4c0 1.7 2.7 3 6 3"/><circle cx="16" cy="15" r="5"/></symbol>
+  <symbol id="forward" viewBox="0 0 24 24"><path d="M4.5 12h15m-6-6 6 6-6 6"/></symbol>
 </svg>

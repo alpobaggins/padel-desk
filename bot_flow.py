@@ -11,36 +11,107 @@ MENU = {
     "menu": "Главная",
     "services": "Услуги",
     "faq": "Частые вопросы",
-    "lead": "Оставить заявку",
+    "lead": "Запись",
     "feedback": "Обратная связь",
     "ai": "ИИ-консультант",
 }
 OTHER = "Другой вопрос"
 CORPORATE = "Корпоративное мероприятие"
 TRIAL = "Пробное индивидуальное занятие"
+RUSSIAN_COACH = "Российский тренер"
+SPANISH_COACH = "Испанский тренер"
 ACTIVE_LEAD_STAGES = {"collect", "edit_select", "edit_value", "draft"}
 SAVED = "Заявка сохранена для обработки сотрудником клуба."
+AI_INTENTS = (
+    "Хочу попробовать падел.",
+    "Помогите выбрать тренировку.",
+    "Расскажите о ценах.",
+    "Хочу записаться.",
+)
+
+GREETINGS = {
+    "Аренда корта": (
+        "Здравствуйте! В нашем клубе шесть панорамных кортов с профессиональным покрытием Mondo. "
+        "Стоимость аренды — от 6 000 ₽ в час."
+    ),
+    "Индивидуальная тренировка": (
+        "Здравствуйте! Индивидуальные тренировки подойдут как для освоения основ падела, "
+        "так и для совершенствования техники и тактики игры."
+    ),
+    "Групповая тренировка": (
+        "Здравствуйте! Групповые тренировки — отличная возможность развивать игровые навыки "
+        "и знакомиться с другими игроками. Мы подбираем группы до четырёх человек с учётом уровня игры."
+    ),
+    TRIAL: (
+        "Здравствуйте! Познакомьтесь с паделом на индивидуальном занятии с российским тренером. "
+        "Всё необходимое уже включено в стоимость 6 000 ₽: тренер, корт, аренда ракетки и 4 фотографии."
+    ),
+    "Клубный турнир": (
+        "Здравствуйте! Наши клубные турниры — это два часа динамичной игры в доброжелательной атмосфере "
+        "под руководством опытного тренера. Отличная возможность проверить свои навыки "
+        "и познакомиться с другими игроками."
+    ),
+    CORPORATE: (
+        "Здравствуйте! Будем рады организовать мероприятие для вашей команды. Расскажите немного "
+        "о ваших планах, чтобы мы могли предложить подходящий формат."
+    ),
+    OTHER: (
+        "Здравствуйте! Расскажите, чем мы можем вам помочь. Передадим ваше обращение команде клуба."
+    ),
+}
 
 
 class Field(NamedTuple):
     key: str
     title: str
     prompt: str
+    placeholder: str
+    skip: str | None = None
 
 
-DATETIME = Field("desired_datetime", "Дата и время", "Укажите желаемые дату и время.")
-COACH = Field("coach", "Тренер", "Есть ли предпочтения по тренеру?")
-LEVEL = Field("level", "Уровень игры", "Укажите ваш уровень игры.")
-COMMENT = Field("comment", "Комментарий", "Добавите комментарий к заявке?")
+DATETIME = Field("desired_datetime", "Дата и время", "На какую дату и время вы хотели бы записаться?",
+                 "Желаемая дата и время...", "Пока не определился")
+RENT_DATETIME = DATETIME._replace(prompt="На какую дату и время вы хотели бы забронировать корт?")
+TRIAL_DATETIME = DATETIME._replace(prompt="На какую дату и время вам было бы удобно записаться?")
+TOURNAMENT_DATE = DATETIME._replace(title="Дата", prompt="На какую дату вы хотели бы записаться?",
+                                   placeholder="Желаемая дата...")
+COACH = Field("coach", "Тренер", "С каким тренером вы хотели бы заниматься?", "Предпочтения по тренеру...",
+              "Нет предпочтений")
+LEVEL = Field("level", "Уровень и опыт игры", "Как давно вы играете в падел?", "Ваш опыт игры...",
+              "Затрудняюсь ответить")
+LUNDA_RATING = Field("lunda_rating", "Рейтинг Lunda", "Укажите, пожалуйста, ваш рейтинг в приложении Lunda.",
+                     "Например, 2.25", "У меня пока нет рейтинга")
+COMMENT = Field("comment", "Комментарий", "Есть ли что-то ещё, что нам стоит знать?",
+                "Дополнительные пожелания...", "Нет пожеланий")
+OTHER_DESCRIPTION = COMMENT._replace(title="Описание обращения", prompt="Что вы хотели бы обсудить?",
+                                     placeholder="Расскажите о вашем вопросе...", skip="Расскажу позже")
 CORPORATE_FIELDS = (
-    Field("event_date", "Дата мероприятия", "На какую дату планируется мероприятие?"),
-    Field("event_duration", "Продолжительность", "Какую продолжительность вы планируете?"),
-    Field("event_format", "Формат", "Какой формат мероприятия вы рассматриваете?"),
-    Field("guest_count", "Количество гостей", "Сколько гостей вы ожидаете?"),
+    Field("event_date", "Дата мероприятия", "На какую дату вы планируете мероприятие?", "Дата мероприятия...",
+          "Пока не определился"),
+    Field("event_duration", "Продолжительность", "Сколько времени вы хотели бы провести в клубе?",
+          "Например, 2 часа...", "Пока не знаю"),
+    Field("event_format", "Формат", "Как вы хотели бы провести мероприятие?", "Формат мероприятия...",
+          "Обсудим с администратором"),
+    Field("guest_count", "Количество гостей", "Сколько гостей вы ожидаете?", "Количество гостей...",
+          "Пока не знаю"),
 )
+SERVICE_FIELDS = {
+    "Аренда корта": (RENT_DATETIME, COMMENT),
+    "Индивидуальная тренировка": (COACH, DATETIME, COMMENT),
+    "Групповая тренировка": (LEVEL, DATETIME, COMMENT),
+    TRIAL: (TRIAL_DATETIME, COMMENT),
+    "Клубный турнир": (LUNDA_RATING, TOURNAMENT_DATE, COMMENT),
+    CORPORATE: (*CORPORATE_FIELDS, COMMENT),
+    OTHER: (OTHER_DESCRIPTION,),
+}
+PROGRESS_LABELS = {
+    "details": "Детали услуги",
+    "contact": "Контактные данные",
+    "review": "Подтверждение",
+}
 REQUIRED_FIELDS = (
-    Field("name", "Имя", "Как к вам обращаться?"),
-    Field("contact", "Контакт", "Оставьте один контакт: телефон или имя пользователя в Telegram."),
+    Field("name", "Имя", "Как к вам обращаться?", "Ваше имя..."),
+    Field("contact", "Контакт", "Как с вами связаться? Подойдёт телефон или имя пользователя в Telegram.", "Телефон или Telegram..."),
 )
 REQUIRED_KEYS = {field.key for field in REQUIRED_FIELDS}
 
@@ -59,21 +130,17 @@ class BotFlow:
         self.storage = storage
 
     def _service(self, chat: Chat) -> str:
+        if chat.corporate:
+            return CORPORATE
         return OTHER if chat.service_index is None else self.knowledge.services[chat.service_index]["title"]
 
+    def _service_details(self, chat: Chat) -> dict | None:
+        if chat.service_index is not None:
+            return self.knowledge.services[chat.service_index]
+        return None
+
     def _fields(self, chat: Chat) -> tuple[Field, ...]:
-        if chat.corporate:
-            details = (*CORPORATE_FIELDS, COMMENT)
-        else:
-            details = (COMMENT,)
-            if chat.service_index is not None:
-                details = (DATETIME, *details)
-            service = self._service(chat)
-            if service in {"Индивидуальная тренировка", "Пробное индивидуальное занятие"}:
-                details = (COACH, *details)
-            if service in {"Групповая тренировка", "Клубный турнир"}:
-                details = (LEVEL, *details)
-        return (*details, *REQUIRED_FIELDS)
+        return (*SERVICE_FIELDS[self._service(chat)], *REQUIRED_FIELDS)
 
     def _current_field(self, chat: Chat) -> Field:
         fields = self._fields(chat)
@@ -84,16 +151,18 @@ class BotFlow:
     def snapshot(self, session: Session) -> dict:
         chat = session.chat
         section = session.section
+        lead_stage = "choose" if session.lead_picker else chat.stage
         visible = {"lead": chat.messages, "feedback": session.feedback.messages}.get(section, ())
         state = {
             "section": section,
-            "stage": chat.stage if section == "lead" else section,
+            "stage": lead_stage if section == "lead" else section,
             "revision": session.revision,
             "token": session.token,
             "messages": list(visible),
             "actions": self._actions(session),
             "expects_text": section == "feedback" or (
-                section == "lead" and chat.stage != "done" and session.pending_entry is None
+                section == "lead" and lead_stage != "done" and not session.lead_picker
+                and session.pending_entry is None
             ),
         }
         if section == "home":
@@ -108,13 +177,29 @@ class BotFlow:
                 state["category"] = session.faq_index
                 state["answers"] = self.knowledge.faq[title]
         elif section == "ai":
+            state["assistant_active"] = not session.assistant_welcome
+            state["assistant_intents"] = [] if state["assistant_active"] else AI_INTENTS
             state["messages"] = [*list(session.assistant.messages)[-39:], {
-                "role": "bot", "text": "ИИ-консультант пока недоступен. Вы можете посмотреть услуги или оставить заявку.",
+                "role": "bot", "text": "ИИ-консультант пока недоступен. Вы можете посмотреть услуги или перейти к записи.",
                 "variant": "notice",
             }]
         elif section == "lead":
-            if chat.stage not in {"choose", "other", "done"}:
-                state["lead_subject"] = CORPORATE if chat.corporate else self._service(chat)
+            if chat.stage in ACTIVE_LEAD_STAGES:
+                progress = "review"
+                if chat.stage in {"collect", "edit_value"}:
+                    field = self._current_field(chat)
+                    progress = "contact" if field.key in REQUIRED_KEYS else "details"
+                    if not session.lead_picker:
+                        state["lead_placeholder"] = field.placeholder
+                        if field == COACH:
+                            state["lead_help"] = self._service_details(chat)["coach_guidance"]
+                if session.lead_picker:
+                    state["lead_resume"] = {"service": self._service(chat), "step": PROGRESS_LABELS[progress]}
+                    state["messages"] = []
+                else:
+                    state["lead_subject"] = self._service(chat)
+                    state["lead_service"] = self._service_details(chat)
+                    state["lead_progress"] = progress
             if session.pending_entry is not None:
                 state["replacement"] = (
                     "У вас уже есть незавершённая заявка. Продолжить её или начать новую?"
@@ -128,10 +213,10 @@ class BotFlow:
         navigation = [_action(value, label) for value, label in MENU.items()]
         section = session.section
         if section == "home":
-            return navigation + [_action(f"start:{self._trial_index()}", "Оставить заявку")]
+            return navigation + [_action(f"start:{self._trial_index()}", "Записаться")]
         if section == "services":
             return navigation + [
-                _action(f"start:{index}", "Оставить заявку") for index in range(len(self.knowledge.services))
+                _action(f"start:{index}", "Записаться") for index in range(len(self.knowledge.services))
             ]
         if section == "faq":
             actions = [_action(f"faq:{index}", title) for index, title in enumerate(self.knowledge.faq)]
@@ -141,6 +226,11 @@ class BotFlow:
             return navigation + actions
         if section == "lead":
             return navigation + self._lead_actions(session)
+        if section == "ai":
+            if not session.assistant_welcome:
+                return navigation + [_action("ai:topics", "К выбору темы")]
+            if session.assistant.messages:
+                return navigation + [_action("ai:resume", "Продолжить диалог")]
         return navigation
 
     def _lead_actions(self, session: Session) -> list:
@@ -152,19 +242,21 @@ class BotFlow:
         chat = session.chat
         stage = chat.stage
         actions = []
-        if stage == "choose":
-            actions = [
+        if session.lead_picker or stage == "choose":
+            if session.lead_picker:
+                actions.append(_action("lead:resume", "Продолжить запись"))
+            actions.extend(
                 _action(f"service:{index}", service["title"])
                 for index, service in enumerate(self.knowledge.services)
-            ]
-            actions.append(_action("other", OTHER))
-        elif stage == "other":
-            actions = [_action("corporate", CORPORATE), _action("general", "Другое обращение")]
+            )
+            actions.extend([_action("corporate", CORPORATE), _action("other", OTHER)])
+            return actions
         elif stage in {"collect", "edit_value"}:
             field = self._current_field(chat)
-            if field.key not in REQUIRED_KEYS:
-                label = "Очистить поле" if stage == "edit_value" and field.key in chat.values else "Пропустить"
-                actions.append(_action("skip", label))
+            if field == COACH:
+                actions.extend((_action("coach:ru", RUSSIAN_COACH), _action("coach:es", SPANISH_COACH)))
+            if field.skip:
+                actions.append(_action("skip", field.skip))
             if stage == "edit_value":
                 actions.append(_action("edit", "К полям заявки"))
         elif stage == "edit_select":
@@ -176,14 +268,15 @@ class BotFlow:
                 _action("edit", "Изменить"),
             ]
         elif stage == "done":
-            return [_action("new", "Новая заявка")]
+            return [_action("new", "Новая запись")]
+        actions.append(_action("lead:pick", "К выбору услуги"))
         actions.append(_action("cancel", "Отмена"))
         return actions
 
     def handle(self, session: Session, kind: str, value: str, revision: int, draft_id: str | None):
         chat = session.chat
         if kind == "action" and value == "confirm":
-            if session.section != "lead" or session.pending_entry is not None:
+            if session.section != "lead" or session.lead_picker or session.pending_entry is not None:
                 raise FlowConflict
             if draft_id and self.storage.receipt(session.id, draft_id) is not None:
                 return SAVED
@@ -194,12 +287,14 @@ class BotFlow:
         if kind == "action":
             if value not in {action["value"] for action in self._actions(session)}:
                 raise FlowConflict
-            self._handle_action(session, value)
+            notice = self._handle_action(session, value)
+            session.revision += 1
+            return notice
         elif session.section == "feedback":
             self.storage.save_feedback(session.id, value)
             session.feedback.say(value, role="user")
             session.feedback.say("Спасибо. Обратная связь сохранена.", variant="success")
-        elif session.section != "lead" or session.pending_entry is not None or chat.stage == "done":
+        elif session.section != "lead" or session.lead_picker or session.pending_entry is not None or chat.stage == "done":
             raise FlowConflict
         elif chat.stage == "draft":
             return "Выберите действие под черновиком, чтобы отправить, изменить или отменить заявку."
@@ -208,23 +303,21 @@ class BotFlow:
         session.revision += 1
         return None
 
-    def _open_lead(self, session: Session):
-        session.section = "lead"
-        if not session.chat.messages:
-            session.chat.say("Выберите услугу или категорию обращения.")
-
     def _start_direct(self, session: Session, entry: str, *, replace: bool = False):
         session.section = "lead"
         chat = session.chat
         corporate = entry == "start:corporate"
-        service = None if corporate else int(entry.split(":")[1])
+        service = None if corporate or entry == "start:other" else int(entry.split(":")[1])
         if not replace and chat.stage in ACTIVE_LEAD_STAGES:
             if chat.corporate != corporate or chat.service_index != service:
                 session.pending_entry = entry
             else:
                 session.pending_entry = None
-            return
+                session.lead_picker = True
+                return "Эта запись уже начата. Вы можете продолжить с текущего шага."
+            return None
         session.pending_entry = None
+        session.lead_picker = False
         session.chat = Chat(service_index=service, corporate=corporate, session_history=session.history)
         self._begin(session.chat)
 
@@ -234,41 +327,45 @@ class BotFlow:
             session.section = "home"
         elif value == "faq":
             session.section = "faq"
-            session.faq_index = None
+            session.faq_index = 0
         elif value.startswith("faq:"):
             session.faq_index = int(value.split(":")[1])
         elif value == "lead":
-            self._open_lead(session)
+            session.section = "lead"
         elif value == "feedback":
             session.section = "feedback"
-            if not session.feedback.messages:
-                session.feedback.say("Напишите, что вы хотите передать команде клуба.")
         elif value in {"services", "ai"}:
             session.section = value
+        elif value in {"ai:topics", "ai:resume"}:
+            session.assistant_welcome = value == "ai:topics"
         elif value.startswith("start:"):
-            self._start_direct(session, value)
-        elif value == "resume":
+            return self._start_direct(session, value)
+        elif value == "lead:pick":
+            session.lead_picker = True
+        elif value in {"resume", "lead:resume"}:
             session.pending_entry = None
+            session.lead_picker = False
         elif value == "replace":
             self._start_direct(session, session.pending_entry, replace=True)
         elif value == "new":
             session.chat = Chat(session_history=session.history)
-            self._open_lead(session)
         elif value == "cancel":
             self._finish(chat)
             chat.say("Заявка отменена.", variant="notice")
         elif value.startswith("service:"):
-            chat.service_index = int(value.split(":")[1])
-            self._begin(chat)
-        elif value == "other":
-            chat.stage = "other"
-            chat.say("Уточните, с чем помочь.")
-        elif value in {"corporate", "general"}:
-            chat.corporate = value == "corporate"
-            self._begin(chat)
+            return self._start_direct(session, "start:" + value.split(":")[1])
+        elif value in {"corporate", "other"}:
+            return self._start_direct(session, "start:" + value)
         elif value == "skip":
-            chat.values.pop(self._current_field(chat).key, None)
+            field = self._current_field(chat)
+            chat.say(field.skip, role="user")
+            if field == LUNDA_RATING:
+                chat.values[field.key] = ""
+            else:
+                chat.values.pop(field.key, None)
             self._advance(chat)
+        elif value in {"coach:ru", "coach:es"}:
+            self._handle_lead_text(chat, RUSSIAN_COACH if value == "coach:ru" else SPANISH_COACH)
         elif value == "edit":
             chat.draft_id = None
             chat.stage = "edit_select"
@@ -276,6 +373,7 @@ class BotFlow:
         elif value.startswith("field:"):
             chat.editing = value.split(":")[1]
             chat.stage = "edit_value"
+            chat.say(self._current_field(chat).title, role="user")
             self._prompt(chat)
         elif value == "review":
             self._review(chat)
@@ -295,13 +393,15 @@ class BotFlow:
     def _begin(self, chat: Chat):
         chat.stage = "collect"
         chat.step = 0
-        chat.say(f"Оформляем заявку: {CORPORATE if chat.corporate else self._service(chat)}.")
-        self._prompt(chat)
+        service = self._service(chat)
+        if service == TRIAL:
+            chat.values["coach"] = RUSSIAN_COACH
+        chat.say(service, role="user")
+        chat.say(GREETINGS[service] + "\n\n" + self._current_field(chat).prompt)
 
     def _prompt(self, chat: Chat):
         field = self._current_field(chat)
-        hint = " Можно пропустить." if field.key not in REQUIRED_KEYS else ""
-        chat.say(field.prompt + hint)
+        chat.say(field.prompt)
 
     def _advance(self, chat: Chat):
         if chat.stage == "edit_value":
@@ -317,14 +417,18 @@ class BotFlow:
         chat.stage = "draft"
         chat.draft_id = secrets.token_urlsafe(24)
         fields = [{"label": "Услуга или категория", "value": self._service(chat)}]
-        if chat.corporate:
-            fields.append({"label": "Формат обращения", "value": CORPORATE})
+        if self._service(chat) == TRIAL:
+            fields.append({"label": COACH.title, "value": chat.values["coach"]})
         fields.extend(
-            {"label": field.title, "value": str(chat.values[field.key])}
+            {
+                "label": field.title,
+                "value": "пока нет рейтинга" if field == LUNDA_RATING and chat.values[field.key] == ""
+                else str(chat.values[field.key]),
+            }
             for field in self._fields(chat) if field.key in chat.values
         )
         missing = [field.title for field in self._fields(chat) if field.key not in chat.values]
-        chat.say("Черновик заявки", fields=fields, missing=missing)
+        chat.say("Ваша заявка", fields=fields, missing=missing, service=self._service_details(chat))
 
     def _confirm(self, session: Session):
         chat = session.chat
@@ -337,11 +441,14 @@ class BotFlow:
             source="bot_flow",
             service=service,
             values=chat.values,
-            problem_text=chat.values.get("comment") or (CORPORATE if chat.corporate else service),
+            problem_text=chat.values.get("comment") or service,
             missing_info=[field.key for field in self._fields(chat) if field.key not in chat.values],
         )
         self._finish(chat)
-        chat.say(SAVED, variant="success")
+        chat.say(
+            "Заявка отправлена", variant="success",
+            description="Спасибо! Администратор свяжется с вами, чтобы обсудить детали.",
+        )
 
     def _handle_lead_text(self, chat: Chat, text: str):
         chat.say(text, role="user")
@@ -374,4 +481,11 @@ def _validate(key: str, text: str) -> tuple[str | int, str | None]:
         if not re.fullmatch(r"[1-9][0-9]{0,6}", text):
             return text, "Укажите количество гостей целым положительным числом."
         return int(text), None
+    elif key == LUNDA_RATING.key:
+        if not re.fullmatch(r"[0-9]+(?:[.,][0-9]+)?", text):
+            return text, "Укажите рейтинг числом, например 2.25, или выберите «У меня пока нет рейтинга»."
+        whole, _, fraction = text.replace(",", ".").partition(".")
+        whole = whole.lstrip("0") or "0"
+        fraction = fraction.rstrip("0")
+        return (f"{whole}.{fraction}" if fraction else whole), None
     return text, None

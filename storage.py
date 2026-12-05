@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS leads (
     event_date TEXT,
     event_duration TEXT,
     event_format TEXT,
-    guest_count INTEGER
+    guest_count INTEGER,
+    lunda_rating TEXT
 );
 CREATE TABLE IF NOT EXISTS feedback (
     id INTEGER PRIMARY KEY,
@@ -38,8 +39,9 @@ CREATE TABLE IF NOT EXISTS feedback (
 
 DETAIL_FIELDS = (
     "desired_datetime", "coach", "level", "comment",
-    "event_date", "event_duration", "event_format", "guest_count",
+    "event_date", "event_duration", "event_format", "guest_count", "lunda_rating",
 )
+# A blank lunda_rating records an explicit choice of no rating. NULL means it was not collected.
 
 
 def _now() -> str:
@@ -63,6 +65,10 @@ class Storage:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as connection:
             connection.executescript(SCHEMA)
+            connection.execute("BEGIN IMMEDIATE")
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(leads)")}
+            if "lunda_rating" not in columns:
+                connection.execute("ALTER TABLE leads ADD COLUMN lunda_rating TEXT")
 
     def save_lead(
         self, *, session_id: str, draft_id: str, source: str, service: str,
@@ -75,8 +81,8 @@ class Storage:
                     session_id, draft_id, source, service, name, contact, problem_text,
                     missing_info, agent_summary, status, created_at,
                     desired_datetime, coach, level, comment,
-                    event_date, event_duration, event_format, guest_count
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    event_date, event_duration, event_format, guest_count, lunda_rating
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(draft_id) DO NOTHING
                 """,
                 (

@@ -50,6 +50,7 @@ const sectionTitles = {
 const navigation = new Set(["menu", "services", "faq", "lead", "feedback", "ai"]);
 let state = null;
 let busy = false;
+let assistantPoll;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -142,6 +143,44 @@ function renderDraft(message) {
   return card;
 }
 
+function addEmphasis(node, text) {
+  for (const [index, part] of text.split(/\*\*([^*\n]+)\*\*/).entries()) {
+    node.append(index % 2 ? element("strong", part) : document.createTextNode(part));
+  }
+}
+
+function renderAssistantText(bubble, text) {
+  const lines = text.split(/\r?\n/);
+  let list;
+  let paragraph;
+  for (const line of lines) {
+    const item = line.match(/^\s*(?:[-*•]|\d+\.)\s+(.+)$/);
+    if (item) {
+      if (!list) {
+        list = element("ul");
+        bubble.append(list);
+      }
+      const entry = element("li");
+      addEmphasis(entry, item[1]);
+      list.append(entry);
+      paragraph = null;
+    } else {
+      list = null;
+      if (!line.trim()) {
+        paragraph = null;
+        continue;
+      }
+      if (!paragraph) {
+        paragraph = element("p");
+        bubble.append(paragraph);
+      } else {
+        paragraph.append(document.createTextNode("\n"));
+      }
+      addEmphasis(paragraph, line);
+    }
+  }
+}
+
 function renderMessage(message, isNew, grouped) {
   if (message.fields) return renderDraft(message);
   const user = message.role === "user";
@@ -152,7 +191,8 @@ function renderMessage(message, isNew, grouped) {
   if (isNew) row.classList.add("message-new");
   const bubble = element("div", undefined, user ? "message user" : "message");
   if (message.variant === "notice") bubble.classList.add("notice");
-  bubble.append(element("p", message.text));
+  if (assistant && !user && !message.variant) renderAssistantText(bubble, message.text);
+  else bubble.append(element("p", message.text));
   if (user) {
     row.append(bubble);
   } else {
@@ -310,21 +350,22 @@ function renderAssistantWelcome() {
     options.append(button);
   }
   const topicLabel = element("p", "Или выберите тему", "assistant-topic-label");
-  const note = element("p",
-    "Консультант будет отвечать на основе информации о клубе. Пока консультация и свободный ввод недоступны.",
-    "assistant-availability");
+  const note = element("p", state.assistant_available ? "Консультант отвечает на основе информации о клубе."
+    : "ИИ-консультант пока недоступен. Вы можете посмотреть услуги или перейти к записи.",
+  "assistant-availability");
   note.id = "assistant-availability";
   assistantWelcome.replaceChildren(welcome, composer, topicLabel, options, note);
   const resume = state.actions.find(action => action.value === "ai:resume");
   if (resume) assistantWelcome.append(directionalAction(resume.value, resume.label, "button assistant-resume"));
 }
 
-function renderOutcome(message) {
+function renderOutcome(message, assistant) {
   const panel = element("article", undefined, "outcome lead-outcome");
   panel.tabIndex = -1;
   panel.append(iconTile("check"), element("h2", message.text), element("p", message.description));
   const actions = element("div", undefined, "outcome-actions");
-  for (const [value, label, symbol] of [["menu", "На главную", "home"], ["new", "Новая запись", "plus"]]) {
+  const followup = assistant ? ["ai:continue", "Продолжить диалог", "bubble"] : ["new", "Новая запись", "plus"];
+  for (const [value, label, symbol] of [["menu", "На главную", "home"], followup]) {
     const button = control(value);
     button.append(icon(symbol), element("span", label));
     actions.append(button);
@@ -344,7 +385,7 @@ function renderConversation(previous) {
   const picking = state.stage === "choose";
   const reviewing = state.stage === "draft";
   const done = state.stage === "done";
-  const outcome = done && newest?.variant === "success";
+  const outcome = done && newest?.variant === "success" && (!assistant || state.assistant_active);
   conversationTitle.textContent = sectionTitles[state.section];
   const back = state.actions.find(action => action.value === (assistant ? "ai:topics" : "lead:pick"));
   conversationReturn.replaceChildren(...(back ? [returnAction(back)] : []));
@@ -353,7 +394,8 @@ function renderConversation(previous) {
 
   servicePicker.hidden = !picking;
   history.hidden = picking;
-  composer.hidden = !assistant && (picking || reviewing || done || state.stage === "edit_select");
+  composer.hidden = (reviewing || done) && (!assistant || state.assistant_active)
+    || !assistant && (picking || state.stage === "edit_select");
   assistantWelcome.hidden = !assistant || state.assistant_active;
   aiFootnote.hidden = !assistant || !state.assistant_active;
   history.append(replacement, choices);
@@ -371,7 +413,7 @@ function renderConversation(previous) {
     ? []
     : state.messages.filter((message, index) => !message.fields || (reviewing && index === state.messages.length - 1));
   if (outcome) {
-    messages.replaceChildren(renderOutcome(newest));
+    messages.replaceChildren(renderOutcome(newest, assistant));
   } else {
     messages.replaceChildren(...visible.map((message, index) => {
       const prior = visible[index - 1];
@@ -379,16 +421,23 @@ function renderConversation(previous) {
       return renderMessage(message, sameSection && hasNew && index === visible.length - 1, grouped);
     }));
   }
+  if (assistant && state.assistant_active && state.assistant_pending) {
+    const pending = renderMessage({text: "Консультант готовит ответ…", variant: "notice"}, false, false);
+    pending.classList.add("assistant-pending");
+    pending.setAttribute("role", "status");
+    messages.append(pending);
+  }
   replacement.textContent = state.replacement || "";
   replacement.hidden = !state.replacement;
   choices.replaceChildren();
-  if (assistant && state.assistant_active) {
-    choices.append(directionalAction("services", "Смотреть услуги"), directionalAction("lead", "Перейти к записи"));
-  } else if (!assistant && (!picking || state.replacement) && !outcome) {
+  if ((!assistant || state.assistant_active) && (!picking || state.replacement) && !outcome) {
     for (const action of state.actions) {
       if (navigation.has(action.value) || action === back) continue;
-      const style = action.value === "confirm" ? "button primary" : "button";
+      const style = ["confirm", "ai:confirm"].includes(action.value) ? "button primary" : "button";
       choices.append(control(action.value, action.label, style));
+    }
+    if (assistant && !reviewing && (!state.assistant_available || state.actions.some(a => a.value === "ai:retry"))) {
+      choices.append(directionalAction("services", "Смотреть услуги"), directionalAction("lead", "Перейти к записи"));
     }
   }
   choices.hidden = !choices.childElementCount;
@@ -407,6 +456,10 @@ function renderConversation(previous) {
   const openingDialog = assistant ? state.assistant_active && !previous?.assistant_active
     : !picking && previous?.stage === "choose";
   if (outcome || picking || (assistant && !state.assistant_active)) history.scrollTop = 0;
+  else if (assistant && reviewing && (hasNew || openingDialog || !sameSection)) {
+    const draft = messages.querySelector(".lead-draft");
+    if (draft) history.scrollTop += draft.getBoundingClientRect().top - history.getBoundingClientRect().top - 7;
+  }
   else if (openingDialog || !sameSection || nearEnd || previous?.replacement !== state.replacement) {
     history.scrollTop = history.scrollHeight;
   } else {
@@ -458,14 +511,16 @@ function setBusy(next) {
   busy = next;
   updateSend();
   for (const button of document.querySelectorAll("[data-choice], [data-intent]")) {
-    button.setAttribute("aria-disabled", String(busy || !state));
+    button.setAttribute("aria-disabled", String(busy || !state
+      || button.hasAttribute("data-intent") && state.assistant_pending));
   }
+  scheduleAssistantPoll();
 }
 
 function updateSend() {
   send.disabled = busy || !state?.expects_text || input.value.trim().length === 0;
   feedbackSend.disabled = busy || state?.section !== "feedback" || feedbackInput.value.trim().length === 0;
-  const canAsk = !busy && state?.section === "home";
+  const canAsk = !busy && state?.section === "home" && !state?.assistant_pending;
   homeSend.disabled = !canAsk || homeQuestion.value.trim().length === 0;
   for (const prompt of questionPrompts.querySelectorAll("button")) prompt.disabled = !canAsk;
 }
@@ -497,6 +552,30 @@ async function fetchChat(options = {}) {
     ...options,
   });
   return {ok: response.ok, statusCode: response.status, data: await response.json()};
+}
+
+function scheduleAssistantPoll() {
+  clearTimeout(assistantPoll);
+  if (!busy && state?.section === "ai" && state.assistant_pending) {
+    assistantPoll = setTimeout(refreshAssistant, 400);
+  }
+}
+
+async function refreshAssistant() {
+  const before = state;
+  try {
+    const result = await fetchChat();
+    if (result.ok && !busy && state === before && (
+      result.data.revision !== before.revision || !result.data.assistant_pending
+    )) {
+      render(result.data);
+      setBusy(false);
+    }
+  } catch {
+    // The question is already on the server. Polling can resume after a temporary connection error.
+  } finally {
+    scheduleAssistantPoll();
+  }
 }
 
 async function load() {
@@ -544,7 +623,7 @@ async function submit(kind, value, draftId, keyboard = false) {
   setBusy(true);
   reconnect.hidden = true;
   const progress = kind === "consult" ? "Открываем консультанта…"
-    : kind === "action" && value === "confirm" ? "Сохраняем заявку…" : "Ждём ответ…";
+    : kind === "action" && ["confirm", "ai:confirm"].includes(value) ? "Сохраняем заявку…" : "Ждём ответ…";
   showStatus(progress, true);
   try {
     const result = await fetchChat({
@@ -595,7 +674,7 @@ document.addEventListener("keydown", event => {
 });
 document.querySelector(".shell").addEventListener("click", event => {
   const intent = event.target.closest("[data-intent]");
-  if (intent && state?.section === "ai" && !busy) {
+  if (intent && state?.section === "ai" && !busy && !state.assistant_pending) {
     submit("consult", intent.dataset.intent, undefined, event.detail === 0);
     return;
   }

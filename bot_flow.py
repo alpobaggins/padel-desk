@@ -176,13 +176,6 @@ class BotFlow:
                 title = state["categories"][session.faq_index]
                 state["category"] = session.faq_index
                 state["answers"] = self.knowledge.faq[title]
-        elif section == "ai":
-            state["assistant_active"] = not session.assistant_welcome
-            state["assistant_intents"] = [] if state["assistant_active"] else AI_INTENTS
-            state["messages"] = [*list(session.assistant.messages)[-39:], {
-                "role": "bot", "text": "ИИ-консультант пока недоступен. Вы можете посмотреть услуги или перейти к записи.",
-                "variant": "notice",
-            }]
         elif section == "lead":
             if chat.stage in ACTIVE_LEAD_STAGES:
                 progress = "review"
@@ -456,7 +449,7 @@ class BotFlow:
             chat.say("Пожалуйста, выберите один из вариантов в чате.")
             return
         field = self._current_field(chat)
-        value, error = _validate(field.key, text)
+        value, error = validate_field(field.key, text)
         if error:
             chat.say(error, variant="notice")
             return
@@ -464,7 +457,7 @@ class BotFlow:
         self._advance(chat)
 
 
-def _validate(key: str, text: str) -> tuple[str | int, str | None]:
+def validate_field(key: str, text: str) -> tuple[str | int, str | None]:
     if key == "name":
         if (
             len(text) > 80

@@ -27,6 +27,23 @@ class Chat:
 
 
 @dataclass
+class LeadDraft:
+    service: str
+    values: dict
+    problem_text: str
+    summary: str
+    id: str = field(default_factory=lambda: secrets.token_urlsafe(24))
+
+
+@dataclass
+class AssistantChat(Chat):
+    pending: bool = False
+    failed: bool = False
+    draft: LeadDraft | None = None
+    confirmed_id: str | None = None
+
+
+@dataclass
 class Session:
     id: str = field(default_factory=lambda: secrets.token_urlsafe(32))
     token: str = field(default_factory=lambda: secrets.token_urlsafe(32))
@@ -39,7 +56,7 @@ class Session:
     history: deque = field(default_factory=lambda: deque(maxlen=40))
     chat: Chat = field(init=False)
     feedback: Chat = field(init=False)
-    assistant: Chat = field(init=False)
+    assistant: AssistantChat = field(init=False)
     lock: Lock = field(default_factory=Lock)
     last_seen: float = field(default_factory=monotonic)
     active: int = 0
@@ -47,7 +64,7 @@ class Session:
     def __post_init__(self):
         self.chat = Chat(session_history=self.history)
         self.feedback = Chat(stage="feedback", section="feedback", session_history=self.history)
-        self.assistant = Chat(stage="ai", section="ai", session_history=self.history)
+        self.assistant = AssistantChat(stage="ai", section="ai", session_history=self.history)
 
 
 class SessionCapacityError(Exception):
@@ -66,14 +83,14 @@ class Sessions:
         with self._lock:
             now = monotonic()
             for key, entry in tuple(self._sessions.items()):
-                if not entry.active and now - entry.last_seen >= self.idle_seconds:
+                if not entry.active and not entry.assistant.pending and now - entry.last_seen >= self.idle_seconds:
                     del self._sessions[key]
 
             session = self._sessions.get(session_id)
             if session is None and create:
                 if len(self._sessions) >= self.capacity:
                     idle = min(
-                        (entry for entry in self._sessions.values() if not entry.active),
+                        (entry for entry in self._sessions.values() if not entry.active and not entry.assistant.pending),
                         key=lambda entry: entry.last_seen,
                         default=None,
                     )

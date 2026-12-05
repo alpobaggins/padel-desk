@@ -277,6 +277,11 @@
   padding: 8px 11px;
 }
 #conversation .message-row .message.notice { border-left-color: #90b8a2; }
+#conversation .message p + p, #conversation .message p + ul, #conversation .message ul + p {
+  margin-top: .55em;
+}
+#conversation .message ul { margin-block: 0; padding-inline-start: 1.3em; }
+.assistant-pending .message { color: var(--color-text-muted); }
 #conversation .message-row .message.user {
   max-width: min(85%, 36rem);
   border-radius: 13px 4px 13px 13px;

@@ -5,12 +5,14 @@ import secrets
 import sqlite3
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from bot_flow import AI_INTENTS, BotFlow, FlowConflict
+from agent_runtime import AgentRuntime
+from ai_client import AIClient, AIConfig, AIError
+from bot_flow import BotFlow, FlowConflict
 from club_knowledge import ClubKnowledge
 from sessions import SessionCapacityError, Sessions
 from storage import Storage
@@ -53,15 +55,36 @@ async def read_event(request: Request) -> Event:
         raise HTTPException(422, "Проверьте сообщение и повторите отправку.") from None
 
 
-def create_app(db_path: Path | None = None, *, sessions: Sessions | None = None) -> FastAPI:
+def create_app(db_path: Path | None = None, *, sessions: Sessions | None = None,
+               ai_client: AIClient | None = None, configure_ai: bool | None = None) -> FastAPI:
     storage = Storage(db_path if db_path is not None else ROOT / "data" / "bot.sqlite3")
     sessions = sessions if sessions is not None else Sessions()
-    flow = BotFlow(ClubKnowledge(ROOT / "knowledge"), storage)
+    knowledge = ClubKnowledge(ROOT / "knowledge")
+    flow = BotFlow(knowledge, storage)
+    assistant = AgentRuntime(ROOT, knowledge, storage, sessions)
+    if configure_ai is None:
+        configure_ai = db_path is None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         storage.initialize()
-        yield
+        configured_client = None
+        if configure_ai and ai_client is None:
+            try:
+                config = AIConfig.load(ROOT / ".env")
+                if config:
+                    configured_client = AIClient(config)
+            except (AIError, OSError):
+                LOGGER.warning("AI Studio configuration unavailable")
+        assistant.client = ai_client if ai_client is not None else configured_client
+        try:
+            yield
+        finally:
+            if configured_client:
+                await configured_client.close()
+
+    def snapshot(session):
+        return assistant.snapshot(session, flow.snapshot(session))
 
     app = FastAPI(title="Padel Desk", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
@@ -96,7 +119,7 @@ def create_app(db_path: Path | None = None, *, sessions: Sessions | None = None)
     def read_chat(request: Request):
         cookie = request.cookies.get(COOKIE)
         with sessions.borrow(cookie, create=True) as session:
-            response = JSONResponse(flow.snapshot(session))
+            response = JSONResponse(snapshot(session))
             if cookie != session.id:
                 response.set_cookie(
                     COOKIE, session.id, httponly=True,
@@ -105,7 +128,7 @@ def create_app(db_path: Path | None = None, *, sessions: Sessions | None = None)
             return response
 
     @app.post("/api/chat")
-    def update_chat(request: Request, event: Annotated[Event, Depends(read_event)]):
+    def update_chat(request: Request, background: BackgroundTasks, event: Annotated[Event, Depends(read_event)]):
         with sessions.borrow(request.cookies.get(COOKIE)) as session:
             if session is None:
                 raise HTTPException(409, "Сессия завершилась. Откройте главное меню заново.")
@@ -114,27 +137,23 @@ def create_app(db_path: Path | None = None, *, sessions: Sessions | None = None)
                 raise HTTPException(403, "Обновите чат, чтобы продолжить.")
             notice = None
             try:
-                if event.kind == "consult":
-                    from_welcome = (
-                        session.section == "ai" and session.assistant_welcome and event.value in AI_INTENTS
-                    )
-                    if (session.section != "home" and not from_welcome) or event.revision != session.revision:
-                        raise FlowConflict
-                    session.assistant.say(event.value, role="user")
-                    session.assistant_welcome = False
-                    session.section = "ai"
-                    session.revision += 1
+                if (event.kind == "consult" or (event.kind == "text" and session.section == "ai")
+                        or (event.kind == "action" and event.value == "ai:retry")):
+                    if assistant.start(session, event.kind, event.value, event.revision):
+                        background.add_task(assistant.respond, session.id)
+                elif event.kind == "action" and event.value in {"ai:confirm", "ai:edit", "ai:cancel", "ai:continue"}:
+                    notice = assistant.action(session, event.value, event.revision, event.draft_id)
                 else:
                     notice = flow.handle(session, event.kind, event.value, event.revision, event.draft_id)
             except FlowConflict:
                 return JSONResponse(
-                    {"detail": "Диалог уже изменился. Проверьте текущий шаг.", "state": flow.snapshot(session)},
+                    {"detail": "Диалог уже изменился. Проверьте текущий шаг.", "state": snapshot(session)},
                     status_code=409,
                 )
-            snapshot = flow.snapshot(session)
+            state = snapshot(session)
             if notice:
-                snapshot["notice"] = notice
-            return JSONResponse(snapshot)
+                state["notice"] = notice
+            return JSONResponse(state)
 
     return app
 
